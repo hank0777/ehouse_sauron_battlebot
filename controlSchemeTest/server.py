@@ -1,35 +1,14 @@
-"""Tank steering sandbox — project notes for future maintainers/agents.
+"""Tank + hammer-saw sandbox. Keep server.py, index.html, app.js and style.css
+in one folder. Run `python server.py` and visit http://127.0.0.1:8000.
+Simulation ONLY: no motor controller, radio safety interlocks or hardware output.
 
-Keep exactly four files in this folder: server.py, index.html, app.js, style.css.
-Run `python server.py`, then open http://127.0.0.1:8000 in a desktop browser.
-Standard-library Python only; the browser needs its Gamepad API for USB input.
-
-Purpose: try steering algorithms for a battlebot in a *simulation*, beginning with
-independent left/right vertical-stick control. No mixing, FPV-style rates, real
-motors, serial connection, transmitter configuration, or safety interlocks for
-physical hardware have been implemented. Do not use this as motor-control code.
-
-Data path: RadioMaster Pocket ELRS in USB Joystick mode -> browser Gamepad API
-(or W/S and Up/Down keyboard) -> app.js normalizes four stick axes to 0..100
-(50=center) -> POST /input -> process_input() -> steering(channels) -> left
-and right commands in -100..100 -> step() differential-drive physics ->
-JSON state -> app.js draws the SVG bot and statistics in index.html.
-GET /state reads/advances physics; POST /reset restores pose, not radio mapping.
-style.css keeps the arena square and the controls outside it.
-
-EDITING GUIDE: Implement experimental steering in steering(channels) below.
-It is called by process_input(); change the function body, not the HTTP server.
-If adding helper functions, define them above steering() and call them there.
-Change joystick-axis choices/inversion in the page, not in steering(). The
-initial CH3/CH2 guesses depend on the user's EdgeTX model and USB settings;
-verify via the on-screen raw axes. There is no calibration/persistence yet.
-
-Caveats: a non-centering throttle stick can immediately command motion in this
-simulation. On missed browser updates motor commands stop after 0.3 seconds.
-State is global, single-simulation, in-memory, and not designed for multiple
-tabs/users; resetting or refreshing the page does not configure the radio.
-The server binds to 127.0.0.1 only. Test mappings and behavior before ever
-adapting anything for a physical robot.
+Edit steering() for drive mixing/rates. Edit weapon_control() for arm and spinner
+commands. The browser selects which normalized stick channel feeds each weapon
+and offers independent weapon inversions. All channel inputs are 0..100; center
+is 50. Arm command -100..100 is velocity, not target position. Arm angle is
+measured counterclockwise from the rightward x-axis and clamped to 0..180
+degrees. Spinner speed is signed in reversible mode; forward-only uses 0..100.
+This is a single in-memory simulator, not a multi-user service.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,17 +20,29 @@ ROOT = Path(__file__).resolve().parent
 HOST, PORT = "127.0.0.1", 8000
 WORLD = 900.0
 BOT_WIDTH, BOT_LENGTH = 96.0, 62.0
-MAX_SPEED = 250.0       # pixels/second at 100% motor command
-WHEEL_SPACING = 78.0    # pixels between the wheel tracks
-INPUT_TIMEOUT = 0.3     # stop if browser stops sending inputs
+MAX_SPEED = 250.0
+WHEEL_SPACING = 78.0
+MAX_ARM_SPEED = 120.0       # degrees per second at full arm command
+MAX_SPINNER_SPEED = 720.0   # degrees per second at full spinner command
+INPUT_TIMEOUT = 0.3
+CHANNELS = ("left_x", "left_y", "right_x", "right_y")
 
-state = {
-    "x": 260.0, "y": 250.0, "heading": 0.0,
-    "left_motor": 0.0, "right_motor": 0.0,
-    "channels": {"left_x": 50.0, "left_y": 50.0,
-                 "right_x": 50.0, "right_y": 50.0},
-    "active": False, "source": "none",
-}
+
+def initial_state():
+    return {
+        "x": 260.0, "y": 250.0, "heading": 0.0,
+        "left_motor": 0.0, "right_motor": 0.0,
+        "arm_angle": 45.0, "arm_motor": 0.0,
+        "spinner_speed": 0.0, "spinner_phase": 0.0,
+        "arm_channel": "left_y", "spinner_channel": "left_x",
+        "arm_invert": False, "spinner_invert": False,
+        "forward_only": False,
+        "channels": {name: 50.0 for name in CHANNELS},
+        "active": False, "source": "none",
+    }
+
+
+state = initial_state()
 last_input = 0.0
 last_step = time.monotonic()
 
@@ -60,227 +51,140 @@ def clamp(value, low, high):
     return max(low, min(high, value))
 
 
-# ================================================================
-# YOUR STEERING EXPERIMENTS GO HERE.
-# Inputs: four stick channels, each 0..100 (50 = center).
-# Outputs: (left_motor, right_motor), each -100..100.
-# Positive = forward, negative = reverse. This first version uses
-# only the two vertical axes: direct, traditional tank steering.
-# To try a new method later, replace this function's body ONLY.
-# process_input() below is where this function is CALLED.
-# ================================================================
+# ============== DRIVE EXPERIMENTS: edit steering() ==============
+# These are the existing right-stick rate profile and movement functions.
+# The browser chooses USB axes; steering() only receives normalized channels.
 def steering(channels):
     MAXRATE = 100
     CENTERSENSITIVITY = 30
     EXPO = 0.7
-    left_x = channels["left_x"]
-    left_y = channels["left_y"]
-    right_x = channels["right_x"]
-    right_y = channels["right_y"]
-
-
-    x = right_x
-    y = right_y
-    x = RateProfile(x, MAXRATE, CENTERSENSITIVITY, EXPO)
-    y = RateProfile(y, MAXRATE, CENTERSENSITIVITY, EXPO)
-
+    x = RateProfile(channels["right_x"], MAXRATE, CENTERSENSITIVITY, EXPO)
+    y = RateProfile(channels["right_y"], MAXRATE, CENTERSENSITIVITY, EXPO)
     left, right = mvmt(x, y)
+    return (left - 50.0) * 2, (right - 50.0) * 2
 
-    
-
-    # Outputs below
-    # left, right: (0.0, 100.0)
-    left = (left - 50.0) * 2
-    right = (right - 50.0) * 2
-    return left, right
 
 def RateProfile(inputValue: float, maxRate: float, centerSensitivity: float, expo: float) -> float:
-# 
-#     /*
-#     Applies a rate profile to an input value.
-#     Args:
-#         inputValue: input value range [0.0, 100.0]
-#     Returns:
-#         output in range [0.0, 100.0]
+    """Apply the existing fifth-power rate profile; return 0..100."""
+    expo = clamp(expo, 0, 1)
+    maxRate = clamp(maxRate, 0, 100)
+    centerSensitivity = clamp(centerSensitivity, 0, 100)
+    x = (clamp(inputValue, 0, 100) - 50) / 50
+    output = centerSensitivity * x + (maxRate - centerSensitivity) * abs(x) * (expo * x**5 + (1 - expo) * x)
+    return (output + 100) / 2
 
-#     Function:
-#     https://www.desmos.com/calculator/xuywkbmlsd
-#     y=C*x+(M-C)*abs(x)*(E*x^5+(1-E)*x)
-#     */
-    expoMult = 0
-    output = 0
-
-    # // keeps value of expo in range [0.0, 1.0]
-    if((expo < 0) or (expo > 1)):
-        if(expo < 0):
-            expo = 0
-        
-        if(expo > 1):
-            expo = 1
-        
-    
-
-    # // keeps value of maxRate, inputValue, and centerSensitivity in range [0.0, 100.0]
-    if((maxRate < 0) or (maxRate > 100)):
-        if(maxRate < 0):
-            maxRate = 0
-        
-        if(maxRate > 100):
-            maxRate = 100
-        
-    
-    if((inputValue < 0) or (inputValue > 100)):
-        if (inputValue < 0):
-            inputValue = 0
-        
-        if (inputValue > 100):
-            inputValue = 100
-        
-    
-    if((centerSensitivity < 0) or (centerSensitivity > 100)):
-        if (centerSensitivity < 0):
-            centerSensitivity = 0
-        
-        if (centerSensitivity > 100):
-            centerSensitivity = 100;
-        
-    
-
-    # // Transforms input to be in range of [-1.0, 1.0]
-    inputValue = (inputValue - 50) / 50
-    
-    expoMult = (expo * (inputValue**5) + (1-expo)*inputValue)
-    output = (centerSensitivity* inputValue) +(maxRate - centerSensitivity)*abs(inputValue)*expoMult
-    # // output is now in a range -100, 100
-
-    # //center output at 50
-    output = (output + 100)/2
-    return output
 
 def mvmt(x: float, y: float) -> tuple:
-    """
-    Args:
-        x (float): x input in range [0.0, 100.0]
-        y (float): y input in range [0.0, 100.0]
-    Returns:
-        (tuple) (left, right): left and right motor commands in range [-1, 1]
-    """
-    x = motor_to_working_values(x)
-    y = motor_to_working_values(y)
-
-    character = None
-    if abs(x) >= abs(y):
-        character = "more_horizontal"
-    elif abs(y) > abs(x):
-        character = "more_vertical"
-    else: 
-        assert False
-
+    """Mix existing 0..100 right-stick x/y inputs into 0..100 left/right."""
+    x, y = motor_to_working_values(x), motor_to_working_values(y)
     if x == y == 0.0:
-        return (50.0, 50.0)
-    
-    if x != 0:
-        dx = int(x//abs(x))
-    else:
-        dx = 0
-    if y != 0:
-        dy = int(y//abs(y))
-    else:
-        dy = 0
-    direction = (dx, dy)
+        return 50.0, 50.0
+    dx = int(x // abs(x)) if x else 0
+    dy = int(y // abs(y)) if y else 0
+    corner = vec((dx, dy))
+    horizontal = abs(x) >= abs(y)
+    side = vec((dx, 0) if horizontal else (0, dy))
+    a, b = (abs(x), abs(y)) if horizontal else (abs(y), abs(x))
+    left = side[0] * (a - b) + corner[0] * b
+    right = side[1] * (a - b) + corner[1] * b
+    return working_to_motor_values(left), working_to_motor_values(right)
 
-    corner = vec(direction)
 
-    if character == "more_vertical":
-        side = vec((0, direction[1]))
-    elif character == "more_horizontal":
-        side = vec((direction[0], 0))
-    else:
-        assert False
-
-    # normalizing values and stuff to get standard right triangle setup
-    if character == "more_horizontal":
-        a = abs(x)
-        b = abs(y)
-    elif character == "more_vertical":
-        a = abs(y)
-        b = abs(x)
-    else:
-        assert False
-
-    side_pct = a - b
-    corner_pct = b
-
-    left = side[0]*side_pct + corner[0]*corner_pct
-    right = side[1]*side_pct + corner[1]*corner_pct
-
-    left = working_to_motor_values(left)
-    right = working_to_motor_values(right)
-    return left, right
-
-def vec(input: tuple) -> tuple:
-    x = input[0]
-    y = input[1]
-    vector_table = [[(0, 1), (1, 1), (1, 0)], 
-                    [(-1, 1), (0, 0), (1, -1)], 
+def vec(direction: tuple) -> tuple:
+    x, y = direction
+    vector_table = [[(0, 1), (1, 1), (1, 0)],
+                    [(-1, 1), (0, 0), (1, -1)],
                     [(-1, 0), (-1, -1), (0, -1)]]
-    return vector_table[(-y)+1][x+1]
+    return vector_table[1 - y][x + 1]
 
-def motor_to_working_values(input: float) -> float:
-    # maps values in range [0.0, 100.0] to range [-1.0, 1.0]
-    return (input-50)/50
 
-def working_to_motor_values(input: float) -> float:
-    # maps values in range [-1.0, 1.0] to range [0.0, 100.0]
-    return (input*50) + 50
+def motor_to_working_values(value: float) -> float:
+    return (value - 50) / 50
 
-# END USER SPACE
+
+def working_to_motor_values(value: float) -> float:
+    return value * 50 + 50
+
+
+# ============== WEAPON EXPERIMENTS: edit weapon_control() ==============
+# Return arm motor -100..100 and spinner speed percentage. Weapon inversion
+# reverses its selected 0..100 input without changing drive or live stick values.
+def weapon_control(channels, arm_channel, spinner_channel, forward_only,
+                   arm_invert=False, spinner_invert=False):
+    arm_input = channels[arm_channel]
+    spinner_input = channels[spinner_channel]
+    if arm_invert:
+        arm_input = 100.0 - arm_input
+    if spinner_invert:
+        spinner_input = 100.0 - spinner_input
+    arm = (arm_input - 50.0) * 2.0
+    spinner = spinner_input if forward_only else (spinner_input - 50.0) * 2.0
+    return arm, spinner
+
+
+# ============== SIMULATION AND LOCAL HTTP SERVER ==============
 def process_input(payload):
-    """Receive normalized browser channels, then call steering()."""
     global last_input
-    channels = payload.get("channels", {})
-    for name in state["channels"]:
-        value = float(channels.get(name, 50.0))
+    incoming = payload.get("channels", {})
+    channels = {}
+    for name in CHANNELS:
+        value = float(incoming.get(name, 50.0))
         if not math.isfinite(value):
             raise ValueError("Channels must be finite numbers")
-        state["channels"][name] = clamp(value, 0.0, 100.0)
-
-    state["active"] = payload.get("active") is True
-    state["source"] = str(payload.get("source", "none"))[:32]
-    last_input = time.monotonic()
-    if state["active"]:
-        left, right = steering(state["channels"])  # YOUR FUNCTION IS CALLED HERE
+        channels[name] = clamp(value, 0.0, 100.0)
+    arm_channel = payload.get("arm_channel", "left_y")
+    spinner_channel = payload.get("spinner_channel", "left_x")
+    if arm_channel not in CHANNELS or spinner_channel not in CHANNELS:
+        raise ValueError("Unknown weapon input channel")
+    forward_only = payload.get("forward_only", False)
+    arm_invert = payload.get("arm_invert", False)
+    spinner_invert = payload.get("spinner_invert", False)
+    if not all(isinstance(option, bool) for option in (forward_only, arm_invert, spinner_invert)):
+        raise ValueError("Weapon mode and inversion must be checkbox booleans")
+    active = payload.get("active") is True
+    if active:
+        left, right = steering(channels)
+        arm, spinner = weapon_control(channels, arm_channel, spinner_channel,
+                                      forward_only, arm_invert, spinner_invert)
+        commands = (left, right, arm, spinner)
+        if not all(math.isfinite(float(value)) for value in commands):
+            raise ValueError("Motor commands must be finite")
         state["left_motor"] = clamp(float(left), -100.0, 100.0)
         state["right_motor"] = clamp(float(right), -100.0, 100.0)
+        state["arm_motor"] = clamp(float(arm), -100.0, 100.0)
+        state["spinner_speed"] = clamp(float(spinner), 0.0 if forward_only else -100.0, 100.0)
     else:
-        state["left_motor"] = state["right_motor"] = 0.0
+        state.update(left_motor=0.0, right_motor=0.0, arm_motor=0.0, spinner_speed=0.0)
+    state.update(channels=channels, arm_channel=arm_channel,
+                 spinner_channel=spinner_channel, forward_only=forward_only,
+                 arm_invert=arm_invert, spinner_invert=spinner_invert,
+                 active=active, source=str(payload.get("source", "none"))[:32])
+    last_input = time.monotonic()
 
 
 def step():
-    """Move a differential-drive rectangle using the latest commands."""
     global last_step
     now = time.monotonic()
     dt = clamp(now - last_step, 0.0, 0.05)
     last_step = now
     if now - last_input > INPUT_TIMEOUT:
-        state["active"] = False
-        state["left_motor"] = state["right_motor"] = 0.0
-
+        state.update(active=False, left_motor=0.0, right_motor=0.0,
+                     arm_motor=0.0, spinner_speed=0.0)
     left_speed = state["left_motor"] / 100.0 * MAX_SPEED
     right_speed = state["right_motor"] / 100.0 * MAX_SPEED
     turn = (left_speed - right_speed) / WHEEL_SPACING * dt
-    # Midpoint integration keeps curved paths visually smooth.
     mid = state["heading"] + turn / 2.0
     travel = (left_speed + right_speed) / 2.0 * dt
     state["x"] += math.sin(mid) * travel
     state["y"] -= math.cos(mid) * travel
     state["heading"] = (state["heading"] + turn) % (2.0 * math.pi)
-    # Keep all four rotated corners inside the square.
     a = state["heading"]
     margin_x = abs(math.cos(a)) * BOT_WIDTH / 2 + abs(math.sin(a)) * BOT_LENGTH / 2
     margin_y = abs(math.sin(a)) * BOT_WIDTH / 2 + abs(math.cos(a)) * BOT_LENGTH / 2
     state["x"] = clamp(state["x"], margin_x, WORLD - margin_x)
     state["y"] = clamp(state["y"], margin_y, WORLD - margin_y)
+    state["arm_angle"] = clamp(state["arm_angle"] + state["arm_motor"] / 100.0 * MAX_ARM_SPEED * dt, 0.0, 180.0)
+    state["spinner_phase"] = (state["spinner_phase"] + state["spinner_speed"] / 100.0 * MAX_SPINNER_SPEED * dt) % 360.0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -312,20 +216,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, b"Not found", "text/plain")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size > 4096:
-                raise ValueError("Request too large")
+            if size < 0 or size > 4096:
+                raise ValueError("Invalid request size")
             payload = json.loads(self.rfile.read(size)) if size else {}
-            step()  # advance old commands before applying new ones
+            step()  # finish previous commands before accepting new ones
             if self.path == "/reset":
-                state.update(x=260.0, y=250.0, heading=0.0)
+                state.update(x=260.0, y=250.0, heading=0.0,
+                             arm_angle=45.0, spinner_phase=0.0,
+                             left_motor=0.0, right_motor=0.0,
+                             arm_motor=0.0, spinner_speed=0.0, active=False)
             else:
                 process_input(payload)
             self.reply(200, json.dumps(state).encode())
-        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+        except (ValueError, TypeError, KeyError, OverflowError) as error:
             self.reply(400, json.dumps({"error": str(error)}).encode())
 
 
 if __name__ == "__main__":
-    print(f"Tank simulator: http://{HOST}:{PORT}")
-    print("Press Ctrl+C to stop. Simulation only; no hardware motor output.")
+    print(f"Tank + hammer-saw simulator: http://{HOST}:{PORT}")
+    print("Simulation only; no hardware motor output. Press Ctrl+C to stop.")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
