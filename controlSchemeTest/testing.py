@@ -14,15 +14,12 @@ def mvmt(x: float, y: float) -> tuple:
         character = "more_horizontal"
     elif abs(y) > abs(x):
         character = "more_vertical"
-    # elif abs(x) == abs(y):
-    #     character = "diagonal"
     else: 
         assert False
 
     if x == y == 0.0:
         return (50.0, 50.0)
     
-    # direction = (int(x//abs(x)), int(y//abs(y)))
     if x != 0:
         dx = int(x//abs(x))
     else:
@@ -33,12 +30,7 @@ def mvmt(x: float, y: float) -> tuple:
         dy = 0
     direction = (dx, dy)
 
-    # print(f"dir: {direction}")
     corner = vec(direction)
-    # print(f"corner: {corner}")
-
-    # if character == "diagonal":
-    #     return (x, y)
 
     if character == "more_vertical":
         side = vec((0, direction[1]))
@@ -46,7 +38,6 @@ def mvmt(x: float, y: float) -> tuple:
         side = vec((direction[0], 0))
     else:
         assert False
-    # print(f"side: {side}")
 
     # normalizing values and stuff to get standard right triangle setup
     if character == "more_horizontal":
@@ -60,12 +51,10 @@ def mvmt(x: float, y: float) -> tuple:
 
     side_pct = a - b
     corner_pct = b
-    # print(f"side_pct: {side_pct}, corner_pct: {corner_pct}")
 
     left = side[0]*side_pct + corner[0]*corner_pct
     right = side[1]*side_pct + corner[1]*corner_pct
 
-    # print(f"left: {left}, right: {right}")
     left = working_to_motor_values(left)
     right = working_to_motor_values(right)
     return left, right
