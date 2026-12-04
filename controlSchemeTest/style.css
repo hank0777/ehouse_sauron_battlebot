@@ -1,0 +1,55 @@
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 20px; max-width: 1500px; color: #111; background: #fff; font: 16px/1.45 system-ui, sans-serif; }
+h1 { margin: 0 0 8px; font-size: 1.65rem; }
+.intro { margin: 0 0 18px; }
+main { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(340px, 1.65fr) minmax(230px, 1fr); gap: 16px; align-items: start; }
+main > * { min-width: 0; }
+.left-column { grid-column: 1; }
+.arena-panel { grid-column: 2; }
+.right-column { grid-column: 3; }
+.left-column, .right-column { display: grid; gap: 16px; align-content: start; }
+.settings-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(230px, 1fr) minmax(340px, 1.65fr) minmax(230px, 1fr); gap: 16px; align-items: start; }
+.controller-panel { grid-column: 1; }
+.axes-panel { grid-column: 2 / 4; }
+.panel { border: 1px solid #aaa; padding: 14px; min-width: 0; }
+h2 { margin: 0 0 10px; font-size: 1.1rem; }
+p { margin: 8px 0; }
+.hint { color: #444; font-size: .9rem; }
+.mouse-pad { position: relative; width: min(100%, 180px); aspect-ratio: 1; border: 1px solid #000; background: #fff; cursor: crosshair; user-select: none; touch-action: none; }
+.mouse-pad::before, .mouse-pad::after { content: ""; position: absolute; pointer-events: none; }
+.mouse-pad::before { top: 50%; left: 0; width: 100%; border-top: 1px dashed #999; }
+.mouse-pad::after { left: 50%; top: 0; height: 100%; border-left: 1px dashed #999; }
+.pad-center, .pad-dot { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+.pad-center { width: 13px; height: 13px; background: white; border: 1px solid #777; }
+.pad-dot { width: 12px; height: 12px; background: #111; }
+#arena, #weapon-view { display: block; width: 100%; height: auto; background: white; }
+#arena { aspect-ratio: 1; border: 1px solid #000; }
+#arena text { font: 13px system-ui, sans-serif; }
+#weapon-view { aspect-ratio: 520 / 440; }
+select, button { font: inherit; max-width: 100%; }
+.full-select { display: block; width: 100%; margin: 4px 0 8px; }
+#raw-axes { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+.axis-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+.axis-row > label:first-child { width: 75px; }
+.axis-row select { min-width: 150px; }
+.check { display: block; margin: 5px 0 10px; }
+.check input { vertical-align: middle; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 12px 0; font-variant-numeric: tabular-nums; }
+.values strong { text-align: right; }
+button { padding: 5px 10px; cursor: pointer; }
+@media (max-width: 950px) {
+  main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .left-column { grid-column: 1; grid-row: 1; }
+  .right-column { grid-column: 2; grid-row: 1; }
+  .arena-panel { grid-column: 1 / -1; grid-row: 2; width: min(100%, 650px); justify-self: center; }
+  .settings-row { grid-row: 3; grid-template-columns: 1fr 1fr; }
+  .controller-panel { grid-column: 1; }
+  .axes-panel { grid-column: 2; }
+}
+@media (max-width: 600px) {
+  body { padding: 12px; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .left-column, .right-column, .arena-panel, .settings-row { grid-column: 1; grid-row: auto; }
+  .settings-row { grid-template-columns: minmax(0, 1fr); }
+  .controller-panel, .axes-panel { grid-column: 1; }
+}
