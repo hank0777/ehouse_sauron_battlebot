@@ -10,7 +10,7 @@ using namespace std;
 
 double NormalizeValue(double value);
 double applyRateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
-void MixRCCommands(double xInput, double yInput, double &motorInputs);
+void MixRCCommands(double xInput, double yInput, double motorInputs[2]);
 double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
 
 double ApplyRateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
@@ -60,7 +60,7 @@ double ApplyRateProfile(double inputValue, double maxRate, double centerSensitiv
     return output;
 }
 
-void MixRCCommands(double xInput, double yInput, double &motorInputs) {
+void MixRCCommands(double xInput, double yInput, double motorInputs[2]) {
     /*
     x/yInput range: 0.0 - 100.0
     Mapping:
