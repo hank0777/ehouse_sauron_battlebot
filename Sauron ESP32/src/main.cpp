@@ -51,6 +51,11 @@ void loop()
         float left_y = crsf.getAxis(LEFT_Y);
         float right_x = crsf.getAxis(RIGHT_X);
         float right_y = crsf.getAxis(RIGHT_Y);
+    // range of [-1, 1]
+    float left_x = crsf.getAxis(LEFT_X);
+    float left_y = crsf.getAxis(LEFT_Y);
+    float right_x = crsf.getAxis(RIGHT_X);
+    float right_y = crsf.getAxis(RIGHT_Y);
 
         // space for declaring/ initializing variables and constants
         double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
@@ -60,7 +65,7 @@ void loop()
         bool bidirectional_spinner = false; // placeholder, we don't have that channel setup yet
     }
     // 2. Basic Control Logic: if (armed), if radio connected, etc
-
+    
     // 3. Send Inputs to MixRCCommands
 
     // 5. Send motor inputs to AlfredoDSHOT
@@ -166,7 +171,6 @@ double RateProfile(double inputValue, double maxRate, double centerSensitivity, 
     output = (output + 100) / 2;
     return output;
 }
-<<<<<<< HEAD
 // MixRCCommands and helper functions
 static double MotorToWorkingValue(double value)
 {
@@ -175,11 +179,9 @@ static double MotorToWorkingValue(double value)
 
 static double WorkingToMotorValue(double value)
 {
-=======
 
 // MixRCCommands and helper functions
 static double WorkingToMotorValue(double value) {
->>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
     return value * 50.0 + 50.0; // map -1..1 -> 0..100
 }
 
@@ -201,12 +203,9 @@ static void Vec(int dx, int dy, int out[2])
     out[1] = vectorTable[1 - dy][dx + 1][1];
 }
 
-<<<<<<< HEAD
 void MixRCCommands(double xInput, double yInput, double motorInputs[2])
 {
-=======
 void MixRCCommands(double right_x, double right_y, double motorInputs[2]) {
->>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
     /*
     x/yInput range: [-1.0, 1.0]
     motorInputs[0]: x range [0, 100]
@@ -216,12 +215,9 @@ void MixRCCommands(double right_x, double right_y, double motorInputs[2]) {
         (0, 0) - bottom middle/straight backwards and (100, 100) - top middle/straight forwards
     */
 
-<<<<<<< HEAD
     if (x == 0.0 && y == 0.0)
     {
-=======
     if (right_x == 0.0 && right_y == 0.0) {
->>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
         motorInputs[0] = 50.0;
         motorInputs[1] = 50.0;
         return;
