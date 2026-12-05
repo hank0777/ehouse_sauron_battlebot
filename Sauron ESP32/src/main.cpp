@@ -204,9 +204,7 @@ void MixRCCommands(double right_x, double right_y, double motorInputs[2]) {
 double SpinnerDirection(float yinput, bool bidirectional_spinner) {
     // inputs: Y input between [-1.0, 1.0]
     // outputs: Motor output between [0.0, 100.0]
-    if (bidirectional_spinner) {
-        return 50.0 + (yinput * 50.0);
-    } else if(yinput > 0.0) {
+    if (bidirectional_spinner || yinput > 0.0) {
         return 50.0 + (yinput * 50.0);
     } else {
         return 50.0;
