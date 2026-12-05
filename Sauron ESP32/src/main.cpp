@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <AlfredoCRSF.h>
 #include <HardwareSerial.h>
-#include<cmath>
+#include <cmath>
 
 // PLACEHOLDER/ARBITUARY PIN NUMBERS
 #define PIN_RX 18
@@ -21,7 +21,7 @@ static double Abs(double v);
 static void Vec(int dx, int dy, int out[2]);
 void MixRCCommands(double xInput, double yInput, double &motorInputs);
 
-//setup channel coordination and CRSF sticks, switches, and buttons
+// setup channel coordination and CRSF sticks, switches, and buttons
 constexpr int ARM_CHANNEL = 5;
 constexpr int RIGHT_X = 1;
 constexpr int RIGHT_Y = 2;
@@ -29,21 +29,16 @@ constexpr int LEFT_X = 3;
 constexpr int LEFT_Y = 4;
 CrsfSwitch armSwitch(ARM_CHANNEL);
 
-
 // setup runs only once
 void setup()
 {
-    
 
     Serial.begin(115200);
     crsfSerial.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_RX, PIN_TX);
     crsf.begin(crsfSerial);
 
-    
-
-
     // initialize ports on ESP32
-    // ex. ponMode(pin, OUTPUT or INPUT) 
+    // ex. ponMode(pin, OUTPUT or INPUT)
 }
 
 // loop will run indefinitely
@@ -51,28 +46,26 @@ void loop()
 {
     // 1. Get control data from AlfredoCRSF
     {
-    crsf.update();
-    armSwitch.update(crsf);
+        crsf.update();
+        armSwitch.update(crsf);
 
-    float left_x = crsf.getAxis(LEFT_X);
-    float left_y = crsf.getAxis(LEFT_Y);
-    float right_x = crsf.getAxis(RIGHT_X);
-    float right_y = crsf.getAxis(RIGHT_Y);
+        float left_x = crsf.getAxis(LEFT_X);
+        float left_y = crsf.getAxis(LEFT_Y);
+        float right_x = crsf.getAxis(RIGHT_X);
+        float right_y = crsf.getAxis(RIGHT_Y);
 
-    // space for declaring/ initializing variables and constants
-    double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
+        // space for declaring/ initializing variables and constants
+        double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
 
-    bool armed = armSwitch.is(CrsfSwitch::UP);
-    bool reversed_movement = true; //placeholder, we don't have that channel setup yet
-    bool bidirectional_spinner = false; //placeholder, we don't have that channel setup yet
+        bool armed = armSwitch.is(CrsfSwitch::UP);
+        bool reversed_movement = true;      // placeholder, we don't have that channel setup yet
+        bool bidirectional_spinner = false; // placeholder, we don't have that channel setup yet
     }
-
     // 2. Basic Control Logic: if (armed), if radio connected, etc
 
     // 3. Send Inputs to MixRCCommands
-    
+
     // 5. Send motor inputs to AlfredoDSHOT
-    
 }
 
 // Custom functions below this line -------------------------------------------------
@@ -96,7 +89,7 @@ double NormalizeValue(double value)
 
     // Puts the value into a range of [0.0, 100.0]
     value = (value - 1000) / 10;
-    
+
     return value;
 }
 
@@ -117,62 +110,77 @@ double RateProfile(double inputValue, double maxRate, double centerSensitivity, 
     double output;
 
     // keeps value of expo in range [0.0, 1.0]
-    if((expo < 0) || (expo > 1)) {
-        if(expo < 0) {
+    if ((expo < 0) || (expo > 1))
+    {
+        if (expo < 0)
+        {
             expo = 0;
         }
-        if(expo > 1) {
+        if (expo > 1)
+        {
             expo = 1;
         }
     }
 
     // keeps value of maxRate, inputValue, and centerSensitivity in range [0.0, 100.0]
-    if((maxRate < 0) || (maxRate > 100)) {
-        if(maxRate < 0) {
+    if ((maxRate < 0) || (maxRate > 100))
+    {
+        if (maxRate < 0)
+        {
             maxRate = 0;
         }
-        if(maxRate > 100) {
+        if (maxRate > 100)
+        {
             maxRate = 100;
         }
     }
-    if((inputValue < 0) || (inputValue > 100)) {
-        if (inputValue < 0) {
+    if ((inputValue < 0) || (inputValue > 100))
+    {
+        if (inputValue < 0)
+        {
             inputValue = 0;
         }
-        if (inputValue > 100) {
+        if (inputValue > 100)
+        {
             inputValue = 100;
         }
     }
-    if((centerSensitivity < 0) || (centerSensitivity > 100)) {
-        if (centerSensitivity < 0) {
+    if ((centerSensitivity < 0) || (centerSensitivity > 100))
+    {
+        if (centerSensitivity < 0)
+        {
             centerSensitivity = 0;
         }
-        if (centerSensitivity > 100) {
+        if (centerSensitivity > 100)
+        {
             centerSensitivity = 100;
         }
     }
 
     // Transforms input to be in range of [-1.0, 1.0]
     inputValue = (inputValue - 50) / 50;
-    
-    expoMult = (expo * pow(inputValue,5) + (1-expo)*inputValue);
-    output = (centerSensitivity* inputValue) +(maxRate - centerSensitivity)*abs(inputValue)*expoMult;
+
+    expoMult = (expo * pow(inputValue, 5) + (1 - expo) * inputValue);
+    output = (centerSensitivity * inputValue) + (maxRate - centerSensitivity) * abs(inputValue) * expoMult;
     // output is now in a range -100, 100
 
-    //center output at 50
-    output = (output + 100)/2;
+    // center output at 50
+    output = (output + 100) / 2;
     return output;
 }
 // MixRCCommands and helper functions
-static double MotorToWorkingValue(double value) {
+static double MotorToWorkingValue(double value)
+{
     return (value - 50.0) / 50.0; // map 0..100 -> -1..1
 }
 
-static double WorkingToMotorValue(double value) {
+static double WorkingToMotorValue(double value)
+{
     return value * 50.0 + 50.0; // map -1..1 -> 0..100
 }
 
-static int Sign(double v) {
+static int Sign(double v)
+{
     return (v > 0.0) - (v < 0.0); // -1, 0, or 1
 }
 
@@ -180,17 +188,19 @@ static double Abs(double v) { return v < 0.0 ? -v : v; }
 
 // Returns the (left, right) motor direction for a stick direction (dx, dy),
 // where dx and dy are each -1, 0 or 1.
-static void Vec(int dx, int dy, int out[2]) {
+static void Vec(int dx, int dy, int out[2])
+{
     static const int vectorTable[3][3][2] = {
-        { { 0,  1}, { 1,  1}, { 1,  0} },   // dy =  1
-        { {-1,  1}, { 0,  0}, { 1, -1} },   // dy =  0
-        { {-1,  0}, {-1, -1}, { 0, -1} }    // dy = -1
+        {{0, 1}, {1, 1}, {1, 0}},    // dy =  1
+        {{-1, 1}, {0, 0}, {1, -1}},  // dy =  0
+        {{-1, 0}, {-1, -1}, {0, -1}} // dy = -1
     };
     out[0] = vectorTable[1 - dy][dx + 1][0];
     out[1] = vectorTable[1 - dy][dx + 1][1];
 }
 
-void MixRCCommands(double xInput, double yInput, double motorInputs[2]) {
+void MixRCCommands(double xInput, double yInput, double motorInputs[2])
+{
     /*
     x/yInput range: [0.0, 100.0]
     Mapping:
@@ -200,7 +210,8 @@ void MixRCCommands(double xInput, double yInput, double motorInputs[2]) {
     double x = MotorToWorkingValue(xInput);
     double y = MotorToWorkingValue(yInput);
 
-    if (x == 0.0 && y == 0.0) {
+    if (x == 0.0 && y == 0.0)
+    {
         motorInputs[0] = 50.0;
         motorInputs[1] = 50.0;
         return;
@@ -215,13 +226,15 @@ void MixRCCommands(double xInput, double yInput, double motorInputs[2]) {
     bool horizontal = Abs(x) >= Abs(y);
 
     int side[2];
-    if (horizontal) Vec(dx, 0, side);
-    else            Vec(0, dy, side);
+    if (horizontal)
+        Vec(dx, 0, side);
+    else
+        Vec(0, dy, side);
 
     double a = horizontal ? Abs(x) : Abs(y);
     double b = horizontal ? Abs(y) : Abs(x);
 
-    double left  = side[0] * (a - b) + corner[0] * b;
+    double left = side[0] * (a - b) + corner[0] * b;
     double right = side[1] * (a - b) + corner[1] * b;
 
     motorInputs[0] = WorkingToMotorValue(left);
