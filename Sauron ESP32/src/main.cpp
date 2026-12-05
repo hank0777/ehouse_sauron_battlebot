@@ -78,29 +78,6 @@ void loop()
 
 // Custom functions below this line -------------------------------------------------
 
-double NormalizeValue(double value)
-{
-    /*
-    Forces a double into a range [1000.0, 2000.0]
-    Then puts the value into a range of [0.0, 100.0]
-    */
-
-    // Forces a double into a range [1000.0, 2000.0]
-    if (value < 1000)
-    {
-        value = 1000;
-    }
-    if (value > 2000)
-    {
-        value = 2000;
-    }
-
-    // Puts the value into a range of [0.0, 100.0]
-    value = (value - 1000) / 10;
-    
-    return value;
-}
-
 double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo)
 {
     /*
