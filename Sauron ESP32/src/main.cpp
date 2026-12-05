@@ -14,10 +14,8 @@ using namespace std;
 
 double NormalizeValue(double value);
 double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
-static double MotorToWorkingValue(double value);
 static double WorkingToMotorValue(double value);
 static int Sign(double v);
-static double Abs(double v);
 static void Vec(int dx, int dy, int out[2]);
 void MixRCCommands(double xInput, double yInput, double &motorInputs);
 
