@@ -69,6 +69,13 @@ void loop()
     }
 
     // 2. Basic Control Logic: if (armed), if radio connected, etc
+    if (armed && crsf.isLinkUp()) {
+        // Put rest of the logic here
+    }
+    else {
+        // Set motor inputs to failsafe position
+        motorInputs = 50.50;
+    }
 
     // 3. Send Inputs to MixRCCommands
     
