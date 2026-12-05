@@ -21,6 +21,7 @@ static double Abs(double v);
 static void Vec(int dx, int dy, int out[2]);
 void MixRCCommands(double xInput, double yInput, double &motorInputs);
 double SpinnerDirection(float yinput, bool bidirectional_spinner);
+double WeaponArmLogic(double leftxInput);
 
 // setup channel coordination and CRSF sticks, switches, and buttons
 constexpr int ARM_CHANNEL = 5;
@@ -46,7 +47,7 @@ void setup()
 void loop()
 {
     // 1. Get control data from AlfredoCRSF
-    {
+    
         crsf.update();
         armSwitch.update(crsf);
 
@@ -66,7 +67,7 @@ void loop()
         {
             right_y = -right_y;
         }
-    }
+    
 
     // 2. Basic Control Logic: if (armed), if radio connected, etc
     if (armed && crsf.isLinkUp()) {
@@ -74,8 +75,8 @@ void loop()
     }
     else {
         // Set motor inputs to failsafe position
-        motorInputs[0] = 50.0;
-        motorInputs[1] = 50.0;
+        *motorInputs[0] = 50.0;
+        *motorInputs[1] = 50.0;
     }
 
     // 3. Send Inputs to MixRCCommands
@@ -266,4 +267,11 @@ double SpinnerDirection(float yinput, bool bidirectional_spinner)
     {
         return 50.0;
     }
+}
+
+// in progress (dummy function for now)
+double WeaponArmLogic(double leftxInput) {
+    double weaponArmOut;
+
+    return weaponArmOut;
 }
