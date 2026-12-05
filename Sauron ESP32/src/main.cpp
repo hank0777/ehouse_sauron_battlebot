@@ -2,19 +2,198 @@
 #include <AlfredoCRSF.h>
 #include <HardwareSerial.h>
 
-// put function declarations here:
-int myFunction(int, int);
+#include<cmath>
 
-void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+using namespace std;
+
+
+double NormalizeValue(double value);
+double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
+static double MotorToWorkingValue(double value);
+static double WorkingToMotorValue(double value);
+static int Sign(double v);
+static double Abs(double v);
+static void Vec(int dx, int dy, int out[2]);
+void MixRCCommands(double xInput, double yInput, double &motorInputs);
+
+
+// setup runs only once
+void setup()
+{
+    // initialize ports on ESP32
+    // ex. ponMode(pin, OUTPUT or INPUT) 
 }
 
-void loop() {
-  // put your main code here, to run repeatedly:
+// loop will run indefinitely
+void loop()
+{
+    // space for declaring/ initializing variables and constants
+    double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
+
+
+    // 1. Get control data from AlfredoCRSF
+
+    // 2. Basic Control Logic: if (armed), if radio connected, etc
+
+    // 3. Call Normalize Value on the X and Y stick inputs for drive
+
+    // 4. Send Inputs to MixRCCommands
+
+    // 5. Apply Rate Profile to the motor inputs
+    
+    // 6. Send motor inputs to AlfredoDSHOT
+    
 }
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+// Custom functions below this line -------------------------------------------------
+
+double NormalizeValue(double value)
+{
+    /*
+    Forces a double into a range [1000.0, 2000.0]
+    Then puts the value into a range of [0.0, 100.0]
+    */
+
+    // Forces a double into a range [1000.0, 2000.0]
+    if (value < 1000)
+    {
+        value = 1000;
+    }
+    if (value > 2000)
+    {
+        value = 2000;
+    }
+
+    // Puts the value into a range of [0.0, 100.0]
+    value = (value - 1000) / 10;
+    
+    return value;
+}
+
+double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo)
+{
+    /*
+    Applies a rate profile to an input value.
+    Args:
+        inputValue: input value range [0.0, 100.0]
+    Returns:
+        output in range [0.0, 100.0]
+
+    Function:
+    https://www.desmos.com/calculator/xuywkbmlsd
+    y=C*x+(M-C)*abs(x)*(E*x^5+(1-E)*x)
+    */
+    double expoMult;
+    double output;
+
+    // keeps value of expo in range [0.0, 1.0]
+    if((expo < 0) || (expo > 1)) {
+        if(expo < 0) {
+            expo = 0;
+        }
+        if(expo > 1) {
+            expo = 1;
+        }
+    }
+
+    // keeps value of maxRate, inputValue, and centerSensitivity in range [0.0, 100.0]
+    if((maxRate < 0) || (maxRate > 100)) {
+        if(maxRate < 0) {
+            maxRate = 0;
+        }
+        if(maxRate > 100) {
+            maxRate = 100;
+        }
+    }
+    if((inputValue < 0) || (inputValue > 100)) {
+        if (inputValue < 0) {
+            inputValue = 0;
+        }
+        if (inputValue > 100) {
+            inputValue = 100;
+        }
+    }
+    if((centerSensitivity < 0) || (centerSensitivity > 100)) {
+        if (centerSensitivity < 0) {
+            centerSensitivity = 0;
+        }
+        if (centerSensitivity > 100) {
+            centerSensitivity = 100;
+        }
+    }
+
+    // Transforms input to be in range of [-1.0, 1.0]
+    inputValue = (inputValue - 50) / 50;
+    
+    expoMult = (expo * pow(inputValue,5) + (1-expo)*inputValue);
+    output = (centerSensitivity* inputValue) +(maxRate - centerSensitivity)*abs(inputValue)*expoMult;
+    // output is now in a range -100, 100
+
+    //center output at 50
+    output = (output + 100)/2;
+    return output;
+}
+// MixRCCommands and helper functions
+static double MotorToWorkingValue(double value) {
+    return (value - 50.0) / 50.0; // map 0..100 -> -1..1
+}
+
+static double WorkingToMotorValue(double value) {
+    return value * 50.0 + 50.0; // map -1..1 -> 0..100
+}
+
+static int Sign(double v) {
+    return (v > 0.0) - (v < 0.0); // -1, 0, or 1
+}
+
+static double Abs(double v) { return v < 0.0 ? -v : v; }
+
+// Returns the (left, right) motor direction for a stick direction (dx, dy),
+// where dx and dy are each -1, 0 or 1.
+static void Vec(int dx, int dy, int out[2]) {
+    static const int vectorTable[3][3][2] = {
+        { { 0,  1}, { 1,  1}, { 1,  0} },   // dy =  1
+        { {-1,  1}, { 0,  0}, { 1, -1} },   // dy =  0
+        { {-1,  0}, {-1, -1}, { 0, -1} }    // dy = -1
+    };
+    out[0] = vectorTable[1 - dy][dx + 1][0];
+    out[1] = vectorTable[1 - dy][dx + 1][1];
+}
+
+void MixRCCommands(double xInput, double yInput, double motorInputs[2]) {
+    /*
+    x/yInput range: [0.0, 100.0]
+    Mapping:
+        (0, 0) - bottom left corner and (100, 100) - top right corner
+        (0, 0) - bottom middle/straight backwards and (100, 100) - top middle/straight forwards
+    */
+    double x = MotorToWorkingValue(xInput);
+    double y = MotorToWorkingValue(yInput);
+
+    if (x == 0.0 && y == 0.0) {
+        motorInputs[0] = 50.0;
+        motorInputs[1] = 50.0;
+        return;
+    }
+
+    int dx = Sign(x);
+    int dy = Sign(y);
+
+    int corner[2];
+    Vec(dx, dy, corner);
+
+    bool horizontal = Abs(x) >= Abs(y);
+
+    int side[2];
+    if (horizontal) Vec(dx, 0, side);
+    else            Vec(0, dy, side);
+
+    double a = horizontal ? Abs(x) : Abs(y);
+    double b = horizontal ? Abs(y) : Abs(x);
+
+    double left  = side[0] * (a - b) + corner[0] * b;
+    double right = side[1] * (a - b) + corner[1] * b;
+
+    motorInputs[0] = WorkingToMotorValue(left);
+    motorInputs[1] = WorkingToMotorValue(right);
 }

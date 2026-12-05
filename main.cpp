@@ -3,7 +3,6 @@
 
 */
 #include<cmath>
-#incld
 
 using namespace std;
 
