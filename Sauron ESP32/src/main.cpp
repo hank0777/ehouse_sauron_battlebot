@@ -14,10 +14,8 @@ using namespace std;
 
 double NormalizeValue(double value);
 double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
-static double MotorToWorkingValue(double value);
 static double WorkingToMotorValue(double value);
 static int Sign(double v);
-static double Abs(double v);
 static void Vec(int dx, int dy, int out[2]);
 void MixRCCommands(double xInput, double yInput, double &motorInputs);
 
@@ -86,7 +84,7 @@ double NormalizeValue(double value)
     {
         value = 2000;
     }
-
+//Lolfsfdjsdfj
     // Puts the value into a range of [0.0, 100.0]
     value = (value - 1000) / 10;
 
@@ -168,6 +166,7 @@ double RateProfile(double inputValue, double maxRate, double centerSensitivity, 
     output = (output + 100) / 2;
     return output;
 }
+<<<<<<< HEAD
 // MixRCCommands and helper functions
 static double MotorToWorkingValue(double value)
 {
@@ -176,6 +175,11 @@ static double MotorToWorkingValue(double value)
 
 static double WorkingToMotorValue(double value)
 {
+=======
+
+// MixRCCommands and helper functions
+static double WorkingToMotorValue(double value) {
+>>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
     return value * 50.0 + 50.0; // map -1..1 -> 0..100
 }
 
@@ -183,8 +187,6 @@ static int Sign(double v)
 {
     return (v > 0.0) - (v < 0.0); // -1, 0, or 1
 }
-
-static double Abs(double v) { return v < 0.0 ? -v : v; }
 
 // Returns the (left, right) motor direction for a stick direction (dx, dy),
 // where dx and dy are each -1, 0 or 1.
@@ -199,31 +201,39 @@ static void Vec(int dx, int dy, int out[2])
     out[1] = vectorTable[1 - dy][dx + 1][1];
 }
 
+<<<<<<< HEAD
 void MixRCCommands(double xInput, double yInput, double motorInputs[2])
 {
+=======
+void MixRCCommands(double right_x, double right_y, double motorInputs[2]) {
+>>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
     /*
-    x/yInput range: [0.0, 100.0]
+    x/yInput range: [-1.0, 1.0]
+    motorInputs[0]: x range [0, 100]
+    motorInputs[1]: y range [0, 100]
     Mapping:
         (0, 0) - bottom left corner and (100, 100) - top right corner
         (0, 0) - bottom middle/straight backwards and (100, 100) - top middle/straight forwards
     */
-    double x = MotorToWorkingValue(xInput);
-    double y = MotorToWorkingValue(yInput);
 
+<<<<<<< HEAD
     if (x == 0.0 && y == 0.0)
     {
+=======
+    if (right_x == 0.0 && right_y == 0.0) {
+>>>>>>> 022a883663667c4ea1b55aeb761684536add11aa
         motorInputs[0] = 50.0;
         motorInputs[1] = 50.0;
         return;
     }
 
-    int dx = Sign(x);
-    int dy = Sign(y);
+    int dx = Sign(right_x);
+    int dy = Sign(right_y);
 
     int corner[2];
     Vec(dx, dy, corner);
 
-    bool horizontal = Abs(x) >= Abs(y);
+    bool horizontal = std::fabs(right_x) >= std::fabs(right_y);
 
     int side[2];
     if (horizontal)
@@ -231,8 +241,8 @@ void MixRCCommands(double xInput, double yInput, double motorInputs[2])
     else
         Vec(0, dy, side);
 
-    double a = horizontal ? Abs(x) : Abs(y);
-    double b = horizontal ? Abs(y) : Abs(x);
+    double a = horizontal ? std::fabs(right_x) : std::fabs(right_y);
+    double b = horizontal ? std::fabs(right_y) : std::fabs(right_x);
 
     double left = side[0] * (a - b) + corner[0] * b;
     double right = side[1] * (a - b) + corner[1] * b;
