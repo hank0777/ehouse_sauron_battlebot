@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <AlfredoCRSF.h>
+#include <HardwareSerial.h>
 
 // put function declarations here:
 int myFunction(int, int);
