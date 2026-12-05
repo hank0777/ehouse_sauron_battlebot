@@ -1,11 +1,16 @@
 #include <Arduino.h>
 #include <AlfredoCRSF.h>
 #include <HardwareSerial.h>
-
 #include<cmath>
 
-using namespace std;
+// PLACEHOLDER/ARBITUARY PIN NUMBERS
+#define PIN_RX 18
+#define PIN_TX 17
 
+HardwareSerial crsfSerial(1);
+AlfredoCRSF crsf;
+
+using namespace std;
 
 double NormalizeValue(double value);
 double RateProfile(double inputValue, double maxRate, double centerSensitivity, double expo);
@@ -16,10 +21,27 @@ static double Abs(double v);
 static void Vec(int dx, int dy, int out[2]);
 void MixRCCommands(double xInput, double yInput, double &motorInputs);
 
+//setup channel coordination and CRSF sticks, switches, and buttons
+constexpr int ARM_CHANNEL = 5;
+constexpr int RIGHT_X = 1;
+constexpr int RIGHT_Y = 2;
+constexpr int LEFT_X = 3;
+constexpr int LEFT_Y = 4;
+CrsfSwitch armSwitch(ARM_CHANNEL);
+
 
 // setup runs only once
 void setup()
 {
+    
+
+    Serial.begin(115200);
+    crsfSerial.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_RX, PIN_TX);
+    crsf.begin(crsfSerial);
+
+    
+
+
     // initialize ports on ESP32
     // ex. ponMode(pin, OUTPUT or INPUT) 
 }
@@ -27,21 +49,29 @@ void setup()
 // loop will run indefinitely
 void loop()
 {
+    // 1. Get control data from AlfredoCRSF
+    {
+    crsf.update();
+    armSwitch.update(crsf);
+
+    float left_x = crsf.getAxis(LEFT_X);
+    float left_y = crsf.getAxis(LEFT_Y);
+    float right_x = crsf.getAxis(RIGHT_X);
+    float right_y = crsf.getAxis(RIGHT_Y);
+
     // space for declaring/ initializing variables and constants
     double *motorInputs[2]; // motorInputs[0] - left motor, motorInputs[1] - right motor
 
-
-    // 1. Get control data from AlfredoCRSF
+    bool armed = armSwitch.is(CrsfSwitch::UP);
+    bool reversed_movement = true; //placeholder, we don't have that channel setup yet
+    bool bidirectional_spinner = false; //placeholder, we don't have that channel setup yet
+    }
 
     // 2. Basic Control Logic: if (armed), if radio connected, etc
 
-    // 3. Call Normalize Value on the X and Y stick inputs for drive
-
-    // 4. Send Inputs to MixRCCommands
-
-    // 5. Apply Rate Profile to the motor inputs
+    // 3. Send Inputs to MixRCCommands
     
-    // 6. Send motor inputs to AlfredoDSHOT
+    // 5. Send motor inputs to AlfredoDSHOT
     
 }
 
