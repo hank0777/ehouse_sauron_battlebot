@@ -54,6 +54,7 @@ void loop()
     crsf.update();
     armSwitch.update(crsf);
 
+    // range of [-1, 1]
     float left_x = crsf.getAxis(LEFT_X);
     float left_y = crsf.getAxis(LEFT_Y);
     float right_x = crsf.getAxis(RIGHT_X);
@@ -68,7 +69,7 @@ void loop()
     }
 
     // 2. Basic Control Logic: if (armed), if radio connected, etc
-
+    
     // 3. Send Inputs to MixRCCommands
     
     // 5. Send motor inputs to AlfredoDSHOT
