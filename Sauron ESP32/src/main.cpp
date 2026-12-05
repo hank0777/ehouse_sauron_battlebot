@@ -47,10 +47,6 @@ void loop()
         crsf.update();
         armSwitch.update(crsf);
 
-        float left_x = crsf.getAxis(LEFT_X);
-        float left_y = crsf.getAxis(LEFT_Y);
-        float right_x = crsf.getAxis(RIGHT_X);
-        float right_y = crsf.getAxis(RIGHT_Y);
         // range of [-1, 1]
         float left_x = crsf.getAxis(LEFT_X);
         float left_y = crsf.getAxis(LEFT_Y);
@@ -63,11 +59,11 @@ void loop()
         bool armed = armSwitch.is(CrsfSwitch::UP);
         bool reversed_movement = true;      // placeholder, we don't have that channel setup yet
         bool bidirectional_spinner = false; // placeholder, we don't have that channel setup yet
-    }
-    if (reversed_movement)
-    {
-        left_y = -left_y
-        right_y = -right_y;
+
+        if (reversed_movement)
+        {
+            right_y = -right_y;
+        }
     }
 
     // 2. Basic Control Logic: if (armed), if radio connected, etc
@@ -177,81 +173,69 @@ double RateProfile(double inputValue, double maxRate, double centerSensitivity, 
     output = (output + 100) / 2;
     return output;
 }
-// MixRCCommands and helper functions
-static double MotorToWorkingValue(double value)
-{
-    return (value - 50.0) / 50.0; // map 0..100 -> -1..1
-}
 
+// MixRCCommands and helper functions
 static double WorkingToMotorValue(double value)
 {
+    return value * 50.0 + 50.0; // map -1..1 -> 0..100
+}
 
-    // MixRCCommands and helper functions
-    static double WorkingToMotorValue(double value)
+static int Sign(double v)
+{
+    return (v > 0.0) - (v < 0.0); // -1, 0, or 1
+}
+
+// Returns the (left, right) motor direction for a stick direction (dx, dy),
+// where dx and dy are each -1, 0 or 1.
+static void Vec(int dx, int dy, int out[2])
+{
+    static const int vectorTable[3][3][2] = {
+        {{0, 1}, {1, 1}, {1, 0}},    // dy =  1
+        {{-1, 1}, {0, 0}, {1, -1}},  // dy =  0
+        {{-1, 0}, {-1, -1}, {0, -1}} // dy = -1
+    };
+    out[0] = vectorTable[1 - dy][dx + 1][0];
+    out[1] = vectorTable[1 - dy][dx + 1][1];
+}
+
+void MixRCCommands(double right_x, double right_y, double motorInputs[2])
+{
+    /*
+    x/yInput range: [-1.0, 1.0]
+    motorInputs[0]: x range [0, 100]
+    motorInputs[1]: y range [0, 100]
+    Mapping:
+        (0, 0) - bottom left corner and (100, 100) - top right corner
+        (0, 0) - bottom middle/straight backwards and (100, 100) - top middle/straight forwards
+    */
+
+    if (right_x == 0.0 && right_y == 0.0)
     {
-        return value * 50.0 + 50.0; // map -1..1 -> 0..100
+        motorInputs[0] = 50.0;
+        motorInputs[1] = 50.0;
+        return;
     }
 
-    static int Sign(double v)
-    {
-        return (v > 0.0) - (v < 0.0); // -1, 0, or 1
-    }
+    int dx = Sign(right_x);
+    int dy = Sign(right_y);
 
-    // Returns the (left, right) motor direction for a stick direction (dx, dy),
-    // where dx and dy are each -1, 0 or 1.
-    static void Vec(int dx, int dy, int out[2])
-    {
-        static const int vectorTable[3][3][2] = {
-            {{0, 1}, {1, 1}, {1, 0}},    // dy =  1
-            {{-1, 1}, {0, 0}, {1, -1}},  // dy =  0
-            {{-1, 0}, {-1, -1}, {0, -1}} // dy = -1
-        };
-        out[0] = vectorTable[1 - dy][dx + 1][0];
-        out[1] = vectorTable[1 - dy][dx + 1][1];
-    }
+    int corner[2];
+    Vec(dx, dy, corner);
 
-    void MixRCCommands(double xInput, double yInput, double motorInputs[2])
-    {
-        void MixRCCommands(double right_x, double right_y, double motorInputs[2])
-        {
-            /*
-            x/yInput range: [-1.0, 1.0]
-            motorInputs[0]: x range [0, 100]
-            motorInputs[1]: y range [0, 100]
-            Mapping:
-                (0, 0) - bottom left corner and (100, 100) - top right corner
-                (0, 0) - bottom middle/straight backwards and (100, 100) - top middle/straight forwards
-            */
+    bool horizontal = std::fabs(right_x) >= std::fabs(right_y);
 
-            if (x == 0.0 && y == 0.0)
-            {
-                if (right_x == 0.0 && right_y == 0.0)
-                {
-                    motorInputs[0] = 50.0;
-                    motorInputs[1] = 50.0;
-                    return;
-                }
+    int side[2];
+    if (horizontal)
+        Vec(dx, 0, side);
+    else
+        Vec(0, dy, side);
 
-                int dx = Sign(right_x);
-                int dy = Sign(right_y);
+    double a = horizontal ? std::fabs(right_x) : std::fabs(right_y);
+    double b = horizontal ? std::fabs(right_y) : std::fabs(right_x);
 
-                int corner[2];
-                Vec(dx, dy, corner);
+    double left = side[0] * (a - b) + corner[0] * b;
+    double right = side[1] * (a - b) + corner[1] * b;
 
-                bool horizontal = std::fabs(right_x) >= std::fabs(right_y);
-
-                int side[2];
-                if (horizontal)
-                    Vec(dx, 0, side);
-                else
-                    Vec(0, dy, side);
-
-                double a = horizontal ? std::fabs(right_x) : std::fabs(right_y);
-                double b = horizontal ? std::fabs(right_y) : std::fabs(right_x);
-
-                double left = side[0] * (a - b) + corner[0] * b;
-                double right = side[1] * (a - b) + corner[1] * b;
-
-                motorInputs[0] = WorkingToMotorValue(left);
-                motorInputs[1] = WorkingToMotorValue(right);
-            }
+    motorInputs[0] = WorkingToMotorValue(left);
+    motorInputs[1] = WorkingToMotorValue(right);
+}
