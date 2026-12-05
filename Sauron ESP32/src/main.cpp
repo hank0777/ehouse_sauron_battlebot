@@ -74,7 +74,8 @@ void loop()
     }
     else {
         // Set motor inputs to failsafe position
-        motorInputs = 50.50;
+        motorInputs[0] = 50.0;
+        motorInputs[1] = 50.0;
     }
 
     // 3. Send Inputs to MixRCCommands
