@@ -93,7 +93,7 @@ double NormalizeValue(double value)
     {
         value = 2000;
     }
-
+//Lolfsfdjsdfj
     // Puts the value into a range of [0.0, 100.0]
     value = (value - 1000) / 10;
     
