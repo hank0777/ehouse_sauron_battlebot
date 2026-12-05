@@ -64,7 +64,7 @@ void loop()
 
         if (reversed_movement)
         {
-            right_y = -right_y
+            right_y = -right_y;
         }
     }
 
